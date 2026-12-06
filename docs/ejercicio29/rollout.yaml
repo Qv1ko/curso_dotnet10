@@ -1,0 +1,58 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: latencia-p95
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: p95-latencia
+      interval: 30s
+      count: 6
+      failureLimit: 0
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] < 0.4
+      provider:
+        prometheus:
+          address: http://prometheus-operated.monitoring.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (
+              rate(http_server_request_duration_seconds_bucket{service="{{args.service-name}}"}[2m])))
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: facturacion
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: facturacion
+  template:
+    metadata:
+      labels:
+        app: facturacion
+    spec:
+      containers:
+        - name: facturacion
+          image: miregistro.azurecr.io/facturacion:3.0.0
+          ports:
+            - containerPort: 8080
+  strategy:
+    canary:
+      stableService: facturacion-stable
+      canaryService: facturacion-canary
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: facturacion
+      steps:
+        - setWeight: 20
+        - analysis:
+            templates:
+              - templateName: latencia-p95
+            args:
+              - name: service-name
+                value: facturacion-canary
+        - setWeight: 60
+        - pause: { duration: 5m }
+        - setWeight: 100

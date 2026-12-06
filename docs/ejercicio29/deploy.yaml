@@ -1,0 +1,39 @@
+name: Despliegue Facturación
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión (tag de la imagen) a desplegar, por ejemplo 3.1.0
+        type: string
+        required: true
+
+permissions:
+  id-token: write
+
+concurrency: facturacion-production
+
+jobs:
+  desplegar:
+    runs-on: [self-hosted, linux]
+    environment: production
+    timeout-minutes: 25
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Credenciales del clúster
+        run: az aks get-credentials -g rg-facturacion -n aks-facturacion --overwrite-existing
+
+      - name: Cambiar la imagen
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] || { echo "Versión no válida"; exit 1; }
+          kubectl argo rollouts set image facturacion "facturacion=miregistro.azurecr.io/facturacion:${VERSION}"
+
+      - name: Esperar al lanzamiento (falla si queda degradado o pasa de 20 min)
+        run: kubectl argo rollouts status facturacion --timeout 20m
