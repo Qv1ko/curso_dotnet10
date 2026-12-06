@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagos-v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pagos
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: pagos
+        version: v2
+    spec:
+      containers:
+        - name: pagos-api
+          image: registro.azurecr.io/pagos-api:2.1.0
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagos-v2
+spec:
+  selector:
+    app: pagos
+    version: v2
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: pagos
+spec:
+  parentRefs:
+    - name: gw-plataforma
+  hostnames:
+    - api.pagos.local
+  rules:
+    - backendRefs:
+        - name: pagos-v1
+          port: 80
+          weight: 95
+        - name: pagos-v2
+          port: 80
+          weight: 5
