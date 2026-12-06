@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="Talleres.AppHost/Talleres.AppHost.csproj" />
+  <Project Path="Talleres.Avisos.Worker/Talleres.Avisos.Worker.csproj" />
+  <Project Path="Talleres.Catalogo.Api/Talleres.Catalogo.Api.csproj" />
+  <Project Path="Talleres.Contratos/Talleres.Contratos.csproj" />
+  <Project Path="Talleres.Gateway/Talleres.Gateway.csproj" />
+  <Project Path="Talleres.Reservas.Api/Talleres.Reservas.Api.csproj" />
+</Solution>
